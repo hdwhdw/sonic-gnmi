@@ -32,18 +32,20 @@ inventory. The normal build has all nine executables:
 runtime dependencies for an image consumer. It does not create or install a
 DEB. OCI consumers add the owner's TAR and matching debug TAR directly.
 
-## Copilot cloud environment
+## Copilot GitHub Actions environment
 
 `.github/workflows/copilot-setup-steps.yml` installs the execution tools and
-Bazelisk before Copilot starts, using the same pinned setup action and Bazelisk
-version as Bazel CI. Bazelisk reads `.bazelversion`. Setup restores the Bazel
-caches and runs `//internal/hash:hash_test_binary` even on a cache miss, checking
+Bazelisk before Copilot starts in a GitHub Actions-based session, using the same
+pinned setup action and Bazelisk version as Bazel CI. Cloud sandbox sessions do
+not support GitHub Actions-specific setup steps. Bazelisk reads `.bazelversion`.
+Setup restores the Bazel caches and runs `//internal/hash:hash_test_binary`
+even on a cache miss, checking
 the toolchain with an existing Go test without starting the native service
 fixtures. This is a setup smoke test, not a replacement for native Bazel CI.
 
-The setup workflow must be merged into `master` before new cloud sessions use
-it. Its pull-request trigger validates setup changes before merging, and
-`workflow_dispatch` allows manual checks afterward. Check the setup logs for
+The setup workflow must be merged into `master` before new GitHub Actions-based
+sessions use it. Its pull-request trigger validates setup changes before merging,
+and `workflow_dispatch` allows manual checks afterward. Check the setup logs for
 failures; Copilot can still start after setup fails. If later commands report
 firewall-blocked downloads, a repository administrator must allow the specific
 reported hosts in Copilot's Internet access settings. Setup does not disable
