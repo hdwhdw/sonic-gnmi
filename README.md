@@ -11,6 +11,54 @@ This repository contains implementation for the sonic system telemetry services:
 
 Install __go__ in your system https://golang.org/doc/install. Requires golang1.8+.
 
+### Bazel development
+
+The declared native build/test platform is **Linux AMD64, Debian Trixie**.
+Use that environment (or a disposable Trixie development container), with
+Bazelisk, a C/C++ execution environment, Python 3, Git, and CA certificates.
+Bazelisk selects `.bazelversion`; Bazel supplies the pinned Go SDK, dependencies,
+and generators. No sibling SONiC checkouts, installed SWSS libraries, or
+system Redis service are needed. Other host platforms are not yet supported
+by this native configuration.
+
+Run a focused package's race tests and its CGO-disabled compilation check:
+
+```sh
+bazel test //internal/authentication:authentication_test \
+  //internal/authentication:authentication_test_dependency_test
+```
+
+Run all dependency-light tests and their build checks:
+
+```sh
+bazel test --build_tests_only --test_tag_filters=lightweight \
+  //internal/... //pkg/... //tools/bazel/...
+```
+
+These targets run Go tests without the native service fixture wrapper.
+Some tests start their own loopback listeners or in-process Redis substitutes;
+they do not start an external Redis process or provision SONiC models.
+Each `*_dependency_test` builds the same test sources with CGO disabled and
+rejects transitive CGo, SWSS, management-common, and native fixture dependencies.
+Race tests still use CGO and a C compiler, but require no SONiC libraries.
+The three monkey-patching suites retain transitive `-l` compilation through
+a fixture-free executable wrapper; production compilation is unchanged.
+
+Use `lightweight_go_test` for new dependency-light packages under `internal/`,
+`pkg/`, and `cmd/`. Keep its Gazelle mapping in the package's `BUILD.bazel`.
+CI compares source discovery against Bazel declarations, so a new package,
+omitted test source, or missing CGO-disabled build fails rather than disappearing
+from the test run. To run that inventory check locally:
+
+```sh
+bazel query 'kind(".* rule", //internal/... + //pkg/... + //cmd/...)' \
+  --output=xml > /tmp/gnmi-go-inventory.xml
+python3 tools/bazel/check_go_inventory.py --query /tmp/gnmi-go-inventory.xml
+```
+
+Native adaptor and telemetry tests still use their declared service fixtures.
+`pure.mk` and Azure CI remain supported during the subsequent migration steps.
+
 ### Standalone database-config tests
 
 With the Go version declared in `go.mod`, run:

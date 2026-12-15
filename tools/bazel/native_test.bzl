@@ -15,17 +15,22 @@ _test_compile_settings = transition(
 )
 
 def _test_executable_impl(ctx):
-    binary = ctx.attr.binary[0][DefaultInfo]
+    target = ctx.attr.binary[0]
+    binary = target[DefaultInfo]
     executable = ctx.actions.declare_file(ctx.label.name)
     ctx.actions.symlink(
         output = executable,
         target_file = binary.files_to_run.executable,
         is_executable = True,
     )
-    return [DefaultInfo(
-        executable = executable,
-        runfiles = ctx.runfiles(files = [binary.files_to_run.executable]).merge(binary.default_runfiles),
-    )]
+    return [
+        DefaultInfo(
+            executable = executable,
+            runfiles = ctx.runfiles(files = [binary.files_to_run.executable]).merge(binary.default_runfiles),
+        ),
+        target[RunEnvironmentInfo],
+        coverage_common.instrumented_files_info(ctx, dependency_attributes = ["binary"]),
+    ]
 
 _test_executable = rule(
     implementation = _test_executable_impl,
@@ -37,6 +42,30 @@ _test_executable = rule(
         ),
     },
 )
+
+_uninlined_test = rule(
+    implementation = _test_executable_impl,
+    test = True,
+    attrs = {
+        "binary": attr.label(cfg = _test_compile_settings),
+        "_allowlist_function_transition": attr.label(
+            default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
+        ),
+    },
+)
+
+def uninlined_go_test(name, tags = [], **kwargs):
+    """Keep transitive monkey-patching flags without adding native fixtures."""
+    go_test(
+        name = name + "_binary",
+        tags = ["manual"],
+        **kwargs
+    )
+    _uninlined_test(
+        name = name,
+        binary = ":" + name + "_binary",
+        tags = tags,
+    )
 
 def _inputs(binary):
     return {

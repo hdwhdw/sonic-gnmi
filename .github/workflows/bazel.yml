@@ -65,6 +65,16 @@ jobs:
         run: python3 tools/bazel/vendor_patches.py --check
       - name: Check upstream pure build-tag boundaries
         run: make -f pure.mk check-tags check-tags-test
+      - name: Check canonical Go package and test inventory
+        run: |
+          $BAZEL_COMMAND query 'kind(".* rule", //internal/... + //pkg/... + //cmd/...)' --output=xml \
+            > bazel-evidence/go-inventory.xml
+          python3 tools/bazel/check_go_inventory.py --query bazel-evidence/go-inventory.xml
+      - name: Run lightweight tests and CGO-disabled dependency checks
+        run: |
+          $BAZEL_COMMAND test --build_tests_only --test_tag_filters=lightweight --local_test_jobs=2 \
+            //internal/... //pkg/... //tools/bazel/... \
+            2>&1 | tee bazel-evidence/lightweight-tests.log
       - name: Verify permission failures as a non-root sandbox user
         run: |
           $BAZEL_COMMAND test --nocache_test_results --test_filter='^TestCopyAndRemoveDstError$' \
